@@ -1,0 +1,16 @@
+node_modules/
+.tools/
+*.db
+*.db-*
+.data/
+coverage/
+.wrangler/
+cloudflare-worker/wrangler.jsonc
+secrets/
+*.token
+*.log
+.env
+.env.*
+!.env.example
+AGENTS.md
+bridge/.tmpcheck/

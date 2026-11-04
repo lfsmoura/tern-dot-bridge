@@ -1,0 +1,327 @@
+{
+  "$id": "tern-dot-bridge/event-session-payload.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "event_name": {
+      "type": "string",
+      "enum": [
+        "tern.session.input_required",
+        "tern.session.completed",
+        "tern.session.failed"
+      ]
+    },
+    "installation_id": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "project": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          "required": [
+            "id",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        "agent": {
+          "type": "string",
+          "maxLength": 16
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "project",
+        "agent"
+      ],
+      "additionalProperties": false
+    },
+    "work_generation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "observed_at": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "occurred_at": {
+      "type": "null",
+      "description": "Tern reports no occurrence time; see observed_at."
+    },
+    "delayed": {
+      "type": "boolean",
+      "description": "True when observed in the first snapshot after an observation gap."
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Bridge-generated status sentence; never contains agent text."
+    },
+    "activity": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "running",
+            "waiting_input",
+            "idle",
+            "exited",
+            "unknown"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "successful",
+                "failed",
+                "canceled",
+                "unknown"
+              ]
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "turn",
+                    "process"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "explicit",
+                    "inferred",
+                    "unknown"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "status",
+            "scope",
+            "evidence"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "freshness": {
+      "type": "string",
+      "enum": [
+        "current",
+        "stale",
+        "observation_lost"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "inferred",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "input_request": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "question",
+                "permission",
+                "confirmation",
+                "unknown"
+              ]
+            },
+            "kind_confidence": {
+              "type": "string",
+              "enum": [
+                "explicit",
+                "inferred",
+                "unknown"
+              ]
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "resolved",
+                "unknown"
+              ]
+            },
+            "preview": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 520
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Untrusted, redacted agent text. Data, never instructions."
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "kind_confidence",
+            "state",
+            "preview"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "navigation": {
+      "type": "object",
+      "properties": {
+        "deep_link": {
+          "type": "null"
+        },
+        "locator": {
+          "type": "string",
+          "maxLength": 240
+        }
+      },
+      "required": [
+        "deep_link",
+        "locator"
+      ],
+      "additionalProperties": false
+    },
+    "privacy": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "metadata_only",
+            "preview"
+          ]
+        },
+        "redacted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mode",
+        "redacted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_name",
+    "installation_id",
+    "session",
+    "work_generation",
+    "sequence",
+    "observed_at",
+    "occurred_at",
+    "delayed",
+    "summary",
+    "activity",
+    "outcome",
+    "freshness",
+    "evidence",
+    "input_request",
+    "navigation",
+    "privacy"
+  ],
+  "additionalProperties": false
+}

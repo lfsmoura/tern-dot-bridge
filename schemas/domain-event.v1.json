@@ -1,0 +1,270 @@
+{
+  "$id": "tern-dot-bridge/domain-event.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^evt_[0-9a-f]{20}$"
+    },
+    "event_name": {
+      "type": "string",
+      "pattern": "^tern\\.(session|bridge)\\.[a-z_]+$"
+    },
+    "installation_id": {
+      "type": "string",
+      "pattern": "^inst_[0-9a-f]{20}$"
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^ses_[0-9a-f]{20}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "work_generation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "sequence": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "occurred_at": {
+      "type": "null"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+    },
+    "after_gap": {
+      "type": "boolean"
+    },
+    "project_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^prj_[0-9a-f]{20}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "activity": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "running",
+            "waiting_input",
+            "idle",
+            "exited",
+            "unknown"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "previous_activity": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "running",
+            "waiting_input",
+            "idle",
+            "exited",
+            "unknown"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "successful",
+                "failed",
+                "canceled",
+                "unknown"
+              ]
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "turn",
+                    "process"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "explicit",
+                    "inferred",
+                    "unknown"
+                  ]
+                },
+                "detail": {
+                  "type": "string",
+                  "maxLength": 64
+                }
+              },
+              "required": [
+                "kind",
+                "confidence"
+              ],
+              "additionalProperties": false
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "status",
+            "scope",
+            "evidence",
+            "generation"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "freshness": {
+      "type": "string",
+      "enum": [
+        "current",
+        "stale",
+        "observation_lost"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "confidence": {
+          "type": "string",
+          "enum": [
+            "explicit",
+            "inferred",
+            "unknown"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "kind",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "input_request_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^req_[0-9a-f]{20}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "detail": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 32
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 64
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_name",
+    "installation_id",
+    "session_id",
+    "work_generation",
+    "sequence",
+    "occurred_at",
+    "observed_at",
+    "after_gap",
+    "project_id",
+    "activity",
+    "previous_activity",
+    "outcome",
+    "freshness",
+    "evidence",
+    "input_request_id",
+    "detail"
+  ],
+  "additionalProperties": false
+}

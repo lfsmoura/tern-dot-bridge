@@ -1,0 +1,60 @@
+{
+  "$id": "tern-dot-bridge/event-subscription-arguments.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "types": {
+      "minItems": 1,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "tern.session.input_required",
+          "tern.session.completed",
+          "tern.session.failed",
+          "tern.session.activity_digest",
+          "tern.bridge.health_changed"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "installation_id": {
+      "description": "Only events from this bridge installation.",
+      "type": "string",
+      "pattern": "^inst_[0-9a-f]{20}$"
+    },
+    "project_ids": {
+      "description": "Only these projects (ids from tern_list_sessions).",
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^prj_[0-9a-f]{20}$"
+      }
+    },
+    "session_ids": {
+      "description": "Only these sessions.",
+      "minItems": 1,
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^ses_[0-9a-f]{20}$"
+      }
+    },
+    "min_confidence": {
+      "description": "Skip events whose evidence is weaker than this. Default: inferred.",
+      "type": "string",
+      "enum": [
+        "explicit",
+        "inferred"
+      ]
+    }
+  },
+  "required": [
+    "types"
+  ],
+  "additionalProperties": false
+}

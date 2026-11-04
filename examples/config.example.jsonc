@@ -1,0 +1,122 @@
+// tern-dot-bridge example configuration (JSON with comments).
+// Copy to ~/Library/Application Support/tern-dot-bridge/config.jsonc, then run
+//   npm run bridge -- config check
+// Every value shown is the default unless marked EXAMPLE. Secrets are never
+// written here: only paths to files the bridge creates with mode 0600.
+{
+  "data_dir": "~/Library/Application Support/tern-dot-bridge",
+
+  // Local kill switch. false = no outbound deliveries; tools still answer locally.
+  "export_enabled": true,
+
+  // Observer → bridge ingestion. Loopback only; a separate listener from MCP.
+  "ingest": {
+    "host": "127.0.0.1",
+    "port": 47821,
+    "token_file": "secrets/ingest.token",   // created by `tern-dot-bridge init`; read by the Tern plugin
+    "max_body_bytes": 262144
+  },
+
+  // Public listener: MCP (OAuth tokens only) + OAuth authorization server.
+  // Point Secure MCP Tunnel's tunnel-client, or an approved HTTPS reverse proxy, at http://127.0.0.1:47822/mcp.
+  "mcp": {
+    "host": "127.0.0.1",
+    "port": 47822,
+    "path": "/mcp",
+    // Host headers accepted. Keep loopback for tunnel-client; add your approved HTTPS hostname. EXAMPLE second entry.
+    "allowed_hosts": ["127.0.0.1", "localhost", "tern-dot.example.ts.net"],
+    "owner_principal": "owner"
+  },
+
+  // Loopback-only MCP for local clients (MCP Inspector, scripts). Never tunnel this port.
+  "local_mcp": {
+    "enabled": true,
+    "host": "127.0.0.1",
+    "port": 47823,
+    "tokens_file": "secrets/local-tokens.json"   // hashes only; `token create-local` prints a token once
+  },
+
+  // Built-in single-user OAuth 2.1 server (ChatGPT cannot send static API keys).
+  // Leave disabled until you have approved an HTTPS hostname. EXAMPLE values below.
+  "oauth": {
+    "enabled": false,
+    "issuer": "https://tern-dot.example.ts.net",
+    "resource": "https://tern-dot.example.ts.net/mcp",
+    "scopes": ["tern.read"],
+    "access_token_ttl_ms": 3600000,
+    "refresh_token_ttl_ms": 2592000000,
+    "allowed_redirect_uris": ["https://chatgpt.com/connector_platform_oauth_redirect"],
+    "allowed_redirect_prefixes": ["https://chatgpt.com/connector/oauth/"],
+    "cimd_allowed_hosts": ["chatgpt.com"]
+  },
+
+  // Tern observer behavior (sent to the plugin in every ingestion response).
+  "observer": {
+    "poll_interval_ms": 1000,      // ~1 s, like the haptic plugin; not a platform guarantee
+    "lease_ttl_ms": 5000,          // one leader window per scope; failover after ~5 polls
+    "standby_heartbeat_ms": 3000,
+    "backoff_max_ms": 30000
+  },
+
+  // State semantics (see docs/architecture.md#debounce-and-freshness).
+  "state": {
+    "idle_debounce_ms": 2500,      // tool calls flicker progress; avoid "became idle" noise
+    "input_debounce_ms": 900,      // confirmed on the 2nd poll: fresh input within ~2 intervals
+    "stale_after_ms": 10000,       // 10 missed polls → stale
+    "gap_after_ms": 30000,         // a snapshot after 30 s of silence is reconciliation (delayed)
+    "stale_hold_ms": 30000,        // hold an alert for a stale session this long before sending it labeled stale
+    "sweep_interval_ms": 2000
+  },
+
+  // Which projects are exported and how. Labels are what the dot sees; roots never leave the Mac.
+  "projects": {
+    "unlisted": "anonymous",       // or "exclude": sessions outside listed roots are dropped entirely
+    "list": [
+      // EXAMPLE entries:
+      { "root": "~/Workspace/example-app", "label": "Example app", "enabled": true, "preview": false },
+      { "root": "~/Workspace/side-project", "label": "Side project", "enabled": true, "preview": true }
+    ],
+    "exclude_programs": []         // e.g. ["other"]
+  },
+
+  // metadata-only is the default; `preview: true` per project opts into ≤500 redacted characters.
+  "privacy": {
+    "preview_max_chars": 500,
+    "transcripts": "off"           // full transcript export is not implemented; only "off" validates
+  },
+
+  "events": {
+    "ttl_default_ms": 86400000,
+    "ttl_min_ms": 300000,
+    "ttl_max_ms": 604800000,
+    "allow_no_expiry": false,
+    "verification_cache_ms": 86400000,
+    "rotation_grace_ms": 600000,
+    "max_subscriptions": 50,
+    "digest_window_ms": 600000,     // low-priority changes batched into ≤1 digest per 10 min
+    "payload_max_bytes": 8192,
+    "allow_insecure_callbacks": false
+  },
+
+  "delivery": {
+    "max_attempts": 6,
+    "base_backoff_ms": 2000,
+    "max_backoff_ms": 900000,
+    "timeout_ms": 10000,
+    "concurrency": 4,
+    "max_event_age_ms": 86400000,
+    "poll_interval_ms": 1000
+  },
+
+  "retention": {
+    "history_days": 7,
+    "outbox_max_entries": 10000,
+    "outbox_max_bytes": 33554432,
+    "outbox_warn_ratio": 0.8
+  },
+
+  "logs": { "file": "logs/bridge.log", "max_bytes": 5242880, "keep": 3 },
+
+  // Test/simulation mode: required for allow_insecure_callbacks (loopback mock receivers).
+  "simulation": { "enabled": false }
+}

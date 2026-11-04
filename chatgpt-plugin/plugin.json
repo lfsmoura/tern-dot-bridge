@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tern-dot",
+  "version": "0.1.0",
+  "description": "Read-only awareness of your Tern coding sessions: what is running, what needs you, and what verifiably finished or failed.",
+  "license": "MIT",
+  "keywords": ["tern", "coding-agents", "notifications", "read-only"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Tern Dot",
+        "shortDescription": "Know which Tern coding sessions need you",
+        "longDescription": "Reads the state of coding sessions observed on your Mac by the local tern-dot-bridge. It can list sessions, show pending input requests and recent changes, and deliver MCP events when a session needs input or reports a result. It cannot answer agents, approve permissions, or start, stop or type into sessions.",
+        "developerName": "Personal",
+        "category": "Productivity",
+        "capabilities": ["Read"],
+        "defaultPrompt": [
+          "Which Tern sessions need me, and what are they waiting for?",
+          "What changed in Tern while I was away?",
+          "Is the Tern bridge working, or is this information stale?"
+        ]
+      }
+    }
+  }
+}

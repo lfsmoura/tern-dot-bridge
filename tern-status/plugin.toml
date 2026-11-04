@@ -1,0 +1,7 @@
+schema = 1
+id = "tern-dot-status"
+name = "Tern Dot Status"
+version = "0.1.0"
+description = "Status-line indicator for the tern-dot bridge and its Cloudflare tunnel; starts and stops them."
+icon = "bulb"
+window = "window.luau"

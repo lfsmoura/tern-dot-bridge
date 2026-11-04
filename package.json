@@ -1,0 +1,31 @@
+{
+  "name": "tern-dot-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first, read-only awareness bridge from Tern coding sessions to a ChatGPT dot via MCP tools and MCP Events.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0 <23"
+  },
+  "bin": {
+    "tern-dot-bridge": "bridge/src/cli.ts"
+  },
+  "scripts": {
+    "bridge": "node --disable-warning=ExperimentalWarning bridge/src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 'bridge/test/**/*.test.ts'",
+    "test:luau": "node --disable-warning=ExperimentalWarning scripts/luau-check.ts",
+    "schemas": "node --disable-warning=ExperimentalWarning scripts/write-schemas.ts",
+    "check": "npm run typecheck && node --disable-warning=ExperimentalWarning scripts/write-schemas.ts --check && npm run test && npm run test:luau"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "standardwebhooks": "1.1.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2"
+  }
+}

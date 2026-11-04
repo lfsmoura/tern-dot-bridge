@@ -1,0 +1,13 @@
+{
+  // Copy to wrangler.jsonc and set your own Cloudflare account and VPC service.
+  "name": "tern-dot",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "account_id": "<YOUR_CLOUDFLARE_ACCOUNT_ID>",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vpc_services": [
+    // tern-dot-bridge → tunnel tern-dot → http://127.0.0.1:47822 (public listener only)
+    { "binding": "BRIDGE", "service_id": "<YOUR_VPC_SERVICE_ID>" }
+  ]
+}

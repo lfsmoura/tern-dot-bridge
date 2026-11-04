@@ -1,0 +1,21 @@
+{
+  "description": "Ground-truth labels for the conservative input-kind heuristic. `expected` is the true reason a human would assign; `known_miss` records the heuristic's actual output where it is wrong, so regressions and improvements are both visible. The heuristic only runs on opted-in previews; whether a session waits at all comes from Tern's structured state.",
+  "cases": [
+    { "id": "q-plain", "text": "I found two config files. Which one should I edit?", "expected": "question" },
+    { "id": "q-multiline", "text": "Tests pass locally.\n\nDo you want me to also update the changelog?", "expected": "question" },
+    { "id": "perm-run", "text": "I need to run `npm install` to add the dependency.\nAllow running this command?", "expected": "permission" },
+    { "id": "perm-write", "text": "This edit touches 14 files.\nDo you approve writing these changes?", "expected": "permission" },
+    { "id": "confirm-yn", "text": "About to delete the build directory. Continue? [y/N]", "expected": "confirmation" },
+    { "id": "confirm-proceed", "text": "The migration plan is ready.\nShall I proceed?", "expected": "confirmation" },
+    { "id": "quoted-question", "text": "The user story says \"Can admins export reports?\"", "expected": "unknown" },
+    { "id": "blockquote-question", "text": "Spec excerpt:\n> Should the API return 404 here?\nI implemented it as written.", "expected": "unknown" },
+    { "id": "code-question", "text": "Here is the fix:\n```ts\nconst ok = a ?? b?\n```", "expected": "unknown" },
+    { "id": "answered", "text": "Should we use Postgres? Yes — it is already in the stack, so I used it.", "expected": "unknown" },
+    { "id": "statement", "text": "Waiting for the build to finish.", "expected": "unknown" },
+    { "id": "empty", "text": "", "expected": "unknown" },
+    { "id": "rhetorical", "text": "Who would have guessed the bug was a missing semicolon?", "expected": "unknown", "known_miss": "question", "note": "False positive: a trailing rhetorical question looks like a real one." },
+    { "id": "implicit-ask", "text": "Let me know which branch to target.", "expected": "question", "known_miss": "unknown", "note": "False negative: an imperative request without a question mark." },
+    { "id": "perm-no-qmark", "text": "Permission needed to read ~/.ssh/config. Press enter to allow.", "expected": "permission", "known_miss": "unknown", "note": "False negative: permission prompt with no question mark." },
+    { "id": "grant-word-question", "text": "Do you want the grant program summary in the README?", "expected": "question", "known_miss": "permission", "note": "False positive: 'grant' as a noun matches the permission words." }
+  ]
+}

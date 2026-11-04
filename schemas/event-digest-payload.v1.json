@@ -1,0 +1,155 @@
+{
+  "$id": "tern-dot-bridge/event-digest-payload.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "event_name": {
+      "type": "string",
+      "const": "tern.session.activity_digest"
+    },
+    "installation_id": {
+      "type": "string",
+      "maxLength": 40
+    },
+    "window": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "to": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "counts": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      }
+    },
+    "items": {
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "event_name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "session": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              },
+              "agent": {
+                "type": "string",
+                "maxLength": 16
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "project",
+              "agent"
+            ],
+            "additionalProperties": false
+          },
+          "activity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_at": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "delayed": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "event_name",
+          "session",
+          "activity",
+          "observed_at",
+          "delayed",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "omitted_items": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "history_hint": {
+      "type": "string",
+      "maxLength": 120
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_name",
+    "installation_id",
+    "window",
+    "counts",
+    "items",
+    "omitted_items",
+    "history_hint"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,67 @@
+{
+  "$id": "tern-dot-bridge/observation-response.v1.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "accepted": {
+      "type": "boolean"
+    },
+    "duplicate": {
+      "type": "boolean"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "leader",
+        "standby"
+      ]
+    },
+    "lease_ms": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "poll_ms": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "heartbeat_ms": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "preview_roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude_programs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "preview_roots",
+        "exclude_programs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "accepted",
+    "duplicate",
+    "role",
+    "lease_ms",
+    "poll_ms",
+    "heartbeat_ms",
+    "policy"
+  ],
+  "additionalProperties": false
+}
