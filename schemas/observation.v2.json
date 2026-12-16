@@ -81,6 +81,9 @@
         },
         "exit_status": {
           "type": "boolean"
+        },
+        "git_repo": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -189,6 +192,28 @@
                 "type": "null"
               }
             ]
+          },
+          "repo_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "git_branch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -201,7 +226,9 @@
           "delivery_error",
           "last_message_hash",
           "last_message",
-          "exit_status"
+          "exit_status",
+          "repo_name",
+          "git_branch"
         ],
         "additionalProperties": false
       }
@@ -236,6 +263,72 @@
               {
                 "type": "number",
                 "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "assistant": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "files": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  },
+                  "commands": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 256
+                    }
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "transcript",
+                      "last_message",
+                      "none"
+                    ]
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "assistant",
+                  "files",
+                  "commands",
+                  "source"
+                ],
+                "additionalProperties": false
               },
               {
                 "type": "null"

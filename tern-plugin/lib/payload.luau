@@ -4,6 +4,7 @@
 
 local fnv = require("./fnv")
 local text = require("./text")
+local turn = require("./turn")
 
 local payload = {}
 
@@ -20,7 +21,12 @@ export type AgentCtx = {
 	-- Pane id -> program exit status, from cx.session:panes(); nil when that lookup failed.
 	exited: { [number]: number }?,
 	preview_roots: { string },
+	deny_roots: { string },
+	-- "all" | "opt_in" | "off". Missing policy is treated as opt_in by the observer.
+	reports: string,
 	exclude: { [string]: boolean },
+	-- cwd -> repo basename and branch. The git root itself is never included.
+	git: { [string]: { repo_name: string?, branch: string? } },
 }
 
 export type Row = { [string]: any }
@@ -82,11 +88,15 @@ function payload.agent(raw: any, ctx: AgentCtx, env: Env): Row?
 		local last = text.str(raw.last_message)
 		if last ~= nil then
 			message_hash = fnv.hex(string.sub(last, 1, payload.HASH_BYTES))
-			if text.under_any(cwd, ctx.preview_roots) then
+			if text.detail_allowed(cwd, ctx.reports, ctx.preview_roots, ctx.deny_roots) then
 				message = text.preview(last, payload.PREVIEW_BYTES)
 			end
 		end
 	end
+
+	local git = if cwd ~= nil then ctx.git[cwd] else nil
+	local repo_name: string? = if git ~= nil then git.repo_name else nil
+	local branch: string? = if git ~= nil then git.branch else nil
 
 	return {
 		pane = pane,
@@ -99,6 +109,8 @@ function payload.agent(raw: any, ctx: AgentCtx, env: Env): Row?
 		last_message_hash = or_null(message_hash, env),
 		last_message = or_null(message, env),
 		exit_status = or_null(status, env),
+		repo_name = or_null(repo_name, env),
+		git_branch = or_null(branch, env),
 	}
 end
 
@@ -136,7 +148,7 @@ function payload.scope_key(hosts: any): string
 	return "scope_" .. fnv.hex(source)
 end
 
-export type Signal = { id: number, pane: number, result: string, mono_ms: number }
+export type Signal = { id: number, pane: number, result: string, mono_ms: number, turn: turn.Excerpt? }
 export type Gap = { dropped_signals: number, failed_posts: number, since_mono_ms: number? }
 export type Timing = { poll_ms: number, max_poll_ms: number }
 
@@ -149,7 +161,7 @@ export type BodyFields = {
 	kind: string,
 	wall_ms: number,
 	mono_ms: number,
-	capabilities: { agents_list: boolean, agent_finished: boolean, transcript: boolean, exit_status: boolean },
+	capabilities: { agents_list: boolean, agent_finished: boolean, transcript: boolean, exit_status: boolean, git_repo: boolean },
 	agents: { Row },
 	signals: { Signal },
 	gap: Gap?,
@@ -160,7 +172,18 @@ export type BodyFields = {
 function payload.body(f: BodyFields, env: Env): Row
 	local signals = env.array()
 	for _, s in f.signals do
-		table.insert(signals, { id = s.id, pane = s.pane, result = s.result, mono_ms = s.mono_ms })
+		local row: Row = { id = s.id, pane = s.pane, result = s.result, mono_ms = s.mono_ms }
+		if s.turn ~= nil then
+			local excerpt = s.turn :: turn.Excerpt
+			row.turn = {
+				prompt = or_null(excerpt.prompt, env),
+				assistant = or_null(excerpt.assistant, env),
+				files = env.array(excerpt.files),
+				commands = env.array(excerpt.commands),
+				source = excerpt.source,
+			}
+		end
+		table.insert(signals, row)
 	end
 	local agents = env.array()
 	for _, a in f.agents do
@@ -194,6 +217,7 @@ function payload.body(f: BodyFields, env: Env): Row
 			agent_finished = f.capabilities.agent_finished,
 			transcript = f.capabilities.transcript,
 			exit_status = f.capabilities.exit_status,
+			git_repo = f.capabilities.git_repo,
 		},
 		agents = agents,
 		signals = signals,

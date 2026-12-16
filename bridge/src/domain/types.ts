@@ -73,10 +73,32 @@ export type AgentObservation = {
   last_message: string | null;
   /** Program exit status when Tern reports one for an exited agent pane. */
   exit_status: number | null;
+  /** Basename of the git root, when the observer could read it. Never a path. */
+  repo_name: string | null;
+  /** Current git branch, when the observer could read it. */
+  git_branch: string | null;
+};
+
+export type TurnSource = "transcript" | "last_message" | "none";
+
+/** Bounded excerpt attached to a finish signal. Untrusted until the bridge redacts it. */
+export type TurnWire = {
+  prompt: string | null;
+  assistant: string | null;
+  files: string[];
+  commands: string[];
+  source: TurnSource;
+};
+
+/** Redacted turn excerpt stored on a session and on the completion event. */
+export type TurnReport = TurnWire & {
+  result: "done" | "failed";
+  generation: number;
+  observed_at: string;
 };
 
 export type FinishResult = "done" | "failed" | "exited" | "closed";
-export type FinishSignal = { pane: string; result: FinishResult; observer_mono_ms: number | null };
+export type FinishSignal = { pane: string; result: FinishResult; observer_mono_ms: number | null; turn: TurnWire | null };
 
 export type SessionRecord = {
   session_id: string;
@@ -106,6 +128,12 @@ export type SessionRecord = {
   pending: { activity: Activity; since: string; count: number } | null;
   input_request: InputRequest | null;
   input_ordinal: number;
+  /** Basename of the cwd when session detail is enabled. Not a path. */
+  directory_name: string | null;
+  repo_name: string | null;
+  git_branch: string | null;
+  /** Latest finished turn's redacted excerpt, or null when detail is off or none was captured. */
+  last_turn: TurnReport | null;
 };
 
 export type DomainEventName =
@@ -161,4 +189,6 @@ export type DomainEvent = {
   evidence: Evidence;
   input_request_id: string | null;
   detail: Record<string, string | number | boolean | null>;
+  /** Redacted excerpt for a completed or failed turn. Null on every other event. */
+  turn: TurnReport | null;
 };

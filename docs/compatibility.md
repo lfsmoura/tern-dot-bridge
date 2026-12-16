@@ -30,7 +30,7 @@ Checked 2026-10-23. Statuses:
 | Window event `agent_finished` `{pane, result: done\|failed\|exited\|closed}` | **verified live for `done`** (installed types only, **not in web docs**) | Registration succeeded, and a real turn produced `tern.session.completed` (scope `turn`, evidence `agent_finished_event`). `failed`/`exited`/`closed` were not observed live yet. |
 | Observation wire v2 finish-signal and gap retry idempotency | verified locally | Each queued signal keeps a per-instance monotonic id across a lost acknowledgement; the bridge's transactional high-water mark applies it once. Cumulative dropped-signal totals are recorded by positive delta. Luau and bridge regression tests cover both retry paths; v1 requests are rejected. |
 | Dedicated agent-state-change hook | unsupported | Not in the docs' event catalog. Bounded polling (1 s) is used instead. |
-| Structured transcript | declared, omp only | Not read: the MVP never calls `transcript()`. |
+| Structured transcript | declared, omp only | Observer 0.2.0 reads `transcript({last: 40})` when a turn finishes and reports are on. Non-omp returns `{}`. Full transcripts are not exported. |
 | Exit status via `cx.session:panes()[].exited` | declared | Best-effort; `null` when unavailable. |
 | Deep link to a session | unsupported (none documented) | `navigation.deep_link` is always `null`; a text locator is provided instead. |
 | Pane ids comparable across windows | unsupported (docs: "don't compare ids across windows") | Identity is (scope, pane, lifetime). Continuity across leader change is marked `uncertain`. |

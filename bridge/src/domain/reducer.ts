@@ -3,6 +3,7 @@
 // (ids are hashes, time is the snapshot's observed_at). HTTP handlers and the
 // store never interpret activity themselves.
 
+import { publicCommand, publicRelPath } from "../privacy/redact.ts";
 import { classifyInput } from "./classify.ts";
 import { opaqueId } from "./ids.ts";
 import type {
@@ -15,6 +16,8 @@ import type {
   InputRequest,
   Outcome,
   SessionRecord,
+  TurnReport,
+  TurnWire,
 } from "./types.ts";
 
 export type ReducerConfig = {
@@ -45,8 +48,10 @@ export type ReduceContext = {
   live: SessionRecord[];
   /** Highest lifetime ever used for a pane in this scope (0 when none). */
   maxLifetime: (pane: string) => number;
-  /** Project for a cwd and whether its opt-in preview may be stored. */
-  project: (cwd: string | null) => { project_id: string; preview: boolean };
+  /** Project for a cwd, whether session detail may be stored, and the directory basename. */
+  project: (cwd: string | null) => { project_id: string; preview: boolean; directory_name: string | null };
+  /** Current detail policy for a stored project id (opt-out applies immediately). */
+  allowsText: (projectId: string) => boolean;
   /** Redacts and bounds an opted-in preview. */
   preview: (text: string) => string;
 };
@@ -81,7 +86,7 @@ class Batch {
     s: SessionRecord,
     name: DomainEventName,
     evidence: Evidence,
-    extra: { previous?: Activity | null; detail?: DomainEvent["detail"]; input?: InputRequest | null } = {},
+    extra: { previous?: Activity | null; detail?: DomainEvent["detail"]; input?: InputRequest | null; turn?: TurnReport | null } = {},
   ) {
     s.sequence += 1;
     this.touch(s);
@@ -104,8 +109,38 @@ class Batch {
       evidence,
       input_request_id: extra.input?.id ?? s.input_request?.id ?? null,
       detail: extra.detail ?? {},
+      turn: extra.turn ?? null,
     });
   }
+}
+
+function cleanTurn(raw: TurnWire, preview: (text: string) => string): TurnWire {
+  const textOrNull = (value: string | null) => {
+    if (!value) return null;
+    const text = preview(value);
+    return text || null;
+  };
+  const files: string[] = [];
+  const seenFiles = new Set<string>();
+  for (const file of raw.files) {
+    const shown = publicRelPath(file, preview);
+    if (shown && !seenFiles.has(shown)) {
+      seenFiles.add(shown);
+      files.push(shown);
+      if (files.length >= 8) break;
+    }
+  }
+  const commands: string[] = [];
+  const seenCommands = new Set<string>();
+  for (const command of raw.commands) {
+    const shown = publicCommand(command, preview);
+    if (shown && !seenCommands.has(shown)) {
+      seenCommands.add(shown);
+      commands.push(shown);
+      if (commands.length >= 8) break;
+    }
+  }
+  return { prompt: textOrNull(raw.prompt), assistant: textOrNull(raw.assistant), files, commands, source: raw.source };
 }
 
 const STATE: Evidence = { kind: "structured_state", confidence: "explicit" };
@@ -141,15 +176,29 @@ function closeRequest(s: SessionRecord, state: "resolved" | "unknown", reason: s
   return r;
 }
 
+function applyIdentity(s: SessionRecord, obs: AgentObservation, ctx: ReduceContext) {
+  const project = ctx.project(obs.cwd);
+  if (!project.preview) {
+    s.directory_name = null;
+    s.repo_name = null;
+    s.git_branch = null;
+    return;
+  }
+  if (project.directory_name) s.directory_name = project.directory_name;
+  if (obs.repo_name) s.repo_name = obs.repo_name;
+  if (obs.git_branch) s.git_branch = obs.git_branch;
+}
+
 function createSession(snap: Snapshot, ctx: ReduceContext, obs: AgentObservation): SessionRecord {
   const lifetime = ctx.maxLifetime(obs.pane) + 1;
   const session_id = opaqueId("ses", snap.installation_id, snap.scope_id, obs.pane, lifetime);
+  const project = ctx.project(obs.cwd);
   return {
     session_id,
     scope_id: snap.scope_id,
     pane: obs.pane,
     lifetime,
-    project_id: ctx.project(obs.cwd).project_id,
+    project_id: project.project_id,
     program: obs.program,
     model: obs.model,
     command_hash: obs.command_hash,
@@ -170,6 +219,10 @@ function createSession(snap: Snapshot, ctx: ReduceContext, obs: AgentObservation
     pending: null,
     input_request: null,
     input_ordinal: 0,
+    directory_name: project.preview ? project.directory_name : null,
+    repo_name: project.preview ? obs.repo_name : null,
+    git_branch: project.preview ? obs.git_branch : null,
+    last_turn: null,
   };
 }
 
@@ -189,7 +242,7 @@ function endSession(b: Batch, s: SessionRecord, reason: string, evidence: Eviden
   b.emit(s, "tern.session.observation_lost", evidence, { detail: { lost_reason: reason }, input: req });
 }
 
-function applySignal(b: Batch, s: SessionRecord, sig: FinishSignal, consumed: Set<string>) {
+function applySignal(b: Batch, s: SessionRecord, sig: FinishSignal, consumed: Set<string>, ctx: ReduceContext) {
   const at = b.snap.observed_at;
   const prev = s.activity;
   const evidence: Evidence = { kind: "agent_finished_event", confidence: "explicit", detail: sig.result };
@@ -213,10 +266,16 @@ function applySignal(b: Batch, s: SessionRecord, sig: FinishSignal, consumed: Se
     s.activity_since = at;
     s.pending = null;
     consumed.add(s.session_id);
+    const turn: TurnReport | null =
+      sig.turn && ctx.allowsText(s.project_id)
+        ? { ...cleanTurn(sig.turn, ctx.preview), result: sig.result, generation: s.work_generation, observed_at: at }
+        : null;
+    s.last_turn = turn;
     b.emit(s, sig.result === "done" ? "tern.session.completed" : "tern.session.failed", evidence, {
       previous: prev,
       input: req,
       detail: { outcome_scope: "turn", unobserved_turn_start: unobserved },
+      turn,
     });
     return;
   }
@@ -301,6 +360,7 @@ function observe(b: Batch, s: SessionRecord, obs: AgentObservation, ctx: ReduceC
   s.last_seen_at = at;
   s.model = obs.model;
   s.delivery_error = obs.delivery_error;
+  applyIdentity(s, obs, ctx);
   if (obs.command_hash) s.command_hash = obs.command_hash;
   if (b.snap.leader_changed) s.continuity = "uncertain";
   b.touch(s);
@@ -370,7 +430,7 @@ export function reduceSnapshot(ctx: ReduceContext, snap: Snapshot, cfg: ReducerC
       continue;
     }
     if (sig.result === "closed") closed.add(sig.pane);
-    applySignal(b, s, sig, signalled);
+    applySignal(b, s, sig, signalled, ctx);
   }
 
   for (const obs of snap.agents) {

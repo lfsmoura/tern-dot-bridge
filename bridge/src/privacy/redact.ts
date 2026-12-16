@@ -71,3 +71,22 @@ export function redact(input: string, opts: { maxChars: number; usernames?: stri
 export function sanitizeLabel(label: string, maxChars = 80): string {
   return truncate(stripControls(label).replace(/\s+/g, " ").trim(), maxChars).text;
 }
+
+/** A repo-relative path or basename. Absolute paths and home directories collapse to a basename. */
+export function publicRelPath(raw: string, redactText: (s: string) => string): string | null {
+  const cleaned = redactText(raw).replace(/\s+/g, " ").trim();
+  if (!cleaned || cleaned.includes("..")) return null;
+  if (cleaned.startsWith("/") || cleaned.startsWith("~")) {
+    const base = cleaned.split("/").filter(Boolean).pop() ?? "";
+    const name = sanitizeLabel(base, 120);
+    return name && name !== "~" ? name : null;
+  }
+  const rel = sanitizeLabel(cleaned, 180);
+  return rel || null;
+}
+
+/** First line of a command, redacted and bounded. */
+export function publicCommand(raw: string, redactText: (s: string) => string): string | null {
+  const line = sanitizeLabel((redactText(raw).split("\n")[0] ?? "").trim(), 80);
+  return line || null;
+}

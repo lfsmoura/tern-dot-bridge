@@ -67,7 +67,11 @@ export class DeliveryWorker {
     if (!d.project_id || this.#projects.byId(d.project_id).preview) return body;
     const occ = StoredOccurrence.safeParse(JSON.parse(body));
     if (!occ.success) return body;
-    if (occ.data.data.input_request) occ.data.data.input_request.preview = null;
+    if (occ.data.data.input_request) {
+      occ.data.data.input_request.preview = null;
+      occ.data.data.input_request.question = null;
+    }
+    occ.data.data.turn = null;
     occ.data.data.privacy.mode = "metadata_only";
     return JSON.stringify(occ.data);
   }

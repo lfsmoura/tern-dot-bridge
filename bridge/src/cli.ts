@@ -47,14 +47,16 @@ function summary(cfg: Config) {
   const warnings: string[] = [];
   if (!cfg.oauth.enabled) warnings.push("oauth.enabled is false: ChatGPT cannot authenticate (it cannot send static API keys); only the loopback MCP listener is usable.");
   if (cfg.oauth.enabled && !cfg.mcp.allowed_hosts.includes(new URL(cfg.oauth.issuer!).hostname)) warnings.push("the issuer hostname is not in mcp.allowed_hosts; public requests will be refused (421).");
-  if (cfg.projects.list.length === 0 && cfg.projects.unlisted === "anonymous") warnings.push("no projects listed: every observed session is exported as an anonymous 'Unlisted project'.");
-  if (cfg.projects.list.some((p) => p.preview)) warnings.push("question previews are enabled for some projects: bounded, redacted agent text will leave this Mac for those projects.");
+  if (cfg.projects.reports === "all") warnings.push("session reports are on: redacted question text, turn excerpts, directory names and git branches can leave this Mac, except for roots with preview:false.");
+  else if (cfg.projects.list.length === 0 && cfg.projects.unlisted === "anonymous") warnings.push("no projects listed: every observed session is exported as an anonymous 'Unlisted project'.");
+  if (cfg.projects.reports === "opt_in" && cfg.projects.list.some((p) => p.preview)) warnings.push("question previews are enabled for some projects: bounded, redacted agent text will leave this Mac for those projects.");
   return {
     data_dir: expandHome(cfg.data_dir),
     export_enabled: cfg.export_enabled,
     listeners: { ingest: `${cfg.ingest.host}:${cfg.ingest.port}`, public_mcp: `${cfg.mcp.host}:${cfg.mcp.port}${cfg.mcp.path}`, local_mcp: cfg.local_mcp.enabled ? `${cfg.local_mcp.host}:${cfg.local_mcp.port}${cfg.mcp.path}` : "disabled" },
     oauth: { enabled: cfg.oauth.enabled, issuer: cfg.oauth.issuer, resource: cfg.oauth.resource },
-    projects: cfg.projects.list.map((p) => ({ label: p.label, enabled: p.enabled, preview: p.preview })),
+    reports: cfg.projects.reports,
+    projects: cfg.projects.list.map((p) => ({ label: p.label, enabled: p.enabled, preview: p.preview ?? null })),
     unlisted_projects: cfg.projects.unlisted,
     transcripts: cfg.privacy.transcripts,
     simulation: cfg.simulation.enabled,

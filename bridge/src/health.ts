@@ -5,7 +5,7 @@ import { opaqueId } from "./domain/ids.ts";
 import type { DomainEvent } from "./domain/types.ts";
 import type { HealthData } from "./events/catalog.ts";
 
-export const BRIDGE_VERSION = "0.1.0";
+export const BRIDGE_VERSION = "0.2.0";
 const DAY = 86_400_000;
 
 export type HealthStatus = "ok" | "degraded" | "stale";
@@ -26,7 +26,7 @@ export function healthReport(core: Core) {
       observer_clock_jumps: meta?.clock_jumps ?? 0,
       unattributed_signals: meta?.unattributed_signals ?? 0,
       observer_snapshot_ms: meta?.timing ?? null,
-      capabilities: ternWindowAdapter.capabilities(s.capabilities ? JSON.parse(s.capabilities) : null),
+      capabilities: ternWindowAdapter.capabilities(s.capabilities ? JSON.parse(s.capabilities) : null, config.projects.reports),
     };
   });
   const pending = store.pendingStats();
@@ -50,6 +50,12 @@ export function healthReport(core: Core) {
     reasons,
     generated_at: iso(now),
     bridge_version: BRIDGE_VERSION,
+    session_reports: {
+      mode: config.projects.reports,
+      input_question_text: config.projects.reports === "off" ? "off" : "redacted_excerpt",
+      turn_excerpt: config.projects.reports === "off" ? "off" : "redacted_excerpt",
+      project_identity: config.projects.reports === "off" ? "off" : "directory_repo_branch",
+    },
     installation_id: store.installationId,
     export_enabled: config.export_enabled,
     telemetry: false,
@@ -110,6 +116,7 @@ export function checkHealth(core: Core, minIntervalMs = 15 * 60_000): DomainEven
     evidence: { kind: "observation_gap", confidence: "explicit" },
     input_request_id: null,
     detail: { status: report.status },
+    turn: null,
   };
   const data: HealthData = {
     schema_version: 1,
