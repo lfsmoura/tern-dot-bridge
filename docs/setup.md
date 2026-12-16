@@ -65,6 +65,8 @@ tern plugin link "$PWD/tern-plugin"     # uses the plugin in place; `tern plugin
 tern plugin list                        # expect: tern-dot-observer … ready
 ```
 
+After an upgrade, reload the plugin (or restart Tern) and restart the bridge. `tern plugin list` should show `tern-dot-observer` 0.2.0. Session reports are on by default; see the README section "Session reports (local rollout)".
+
 Then, in Tern's palette:
 - **Tern Dot: status** should show `leader` (one window) or `standby` (other windows).
 - **Tern Dot: capability probe** writes `probe.json` (counts only) into the plugin's data dir. Use it to fill the untested rows of `docs/compatibility.md`.

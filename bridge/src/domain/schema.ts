@@ -4,6 +4,18 @@ import { z } from "zod";
 // The reducer's output is validated against it before it is persisted.
 
 const Confidence = z.enum(["explicit", "inferred", "unknown"]);
+const TurnReport = z
+  .object({
+    prompt: z.string().max(520).nullable(),
+    assistant: z.string().max(520).nullable(),
+    files: z.array(z.string().max(180)).max(8),
+    commands: z.array(z.string().max(120)).max(8),
+    source: z.enum(["transcript", "last_message", "none"]),
+    result: z.enum(["done", "failed"]),
+    generation: z.number().int().nonnegative(),
+    observed_at: z.string().datetime(),
+  })
+  .strict();
 const Evidence = z.object({ kind: z.string().max(40), confidence: Confidence, detail: z.string().max(64).optional() }).strict();
 const Activity = z.enum(["running", "waiting_input", "idle", "exited", "unknown"]);
 
@@ -35,5 +47,6 @@ export const DomainEventSchema = z
     evidence: Evidence,
     input_request_id: z.string().regex(/^req_[0-9a-f]{20}$/).nullable(),
     detail: z.record(z.string().max(32), z.union([z.string().max(64), z.number(), z.boolean(), z.null()])),
+    turn: TurnReport.nullable(),
   })
   .strict();

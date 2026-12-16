@@ -244,6 +244,92 @@
           }
         ]
       }
+    },
+    "turn": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "prompt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 520
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "assistant": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 520
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "files": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 180
+              }
+            },
+            "commands": {
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120
+              }
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "transcript",
+                "last_message",
+                "none"
+              ]
+            },
+            "result": {
+              "type": "string",
+              "enum": [
+                "done",
+                "failed"
+              ]
+            },
+            "generation": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "observed_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "prompt",
+            "assistant",
+            "files",
+            "commands",
+            "source",
+            "result",
+            "generation",
+            "observed_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -264,7 +350,8 @@
     "freshness",
     "evidence",
     "input_request_id",
-    "detail"
+    "detail",
+    "turn"
   ],
   "additionalProperties": false
 }

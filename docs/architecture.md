@@ -25,8 +25,9 @@ flowchart TB
   - Polls `cx.agents:list()` with at most one request in flight.
   - Records `agent_finished` signals into a bounded in-memory queue. Observation wire v2 assigns each capture a positive, per-observer-instance monotonic `id`; retries retain that id.
   - Builds an allowlisted payload and drops raw commands, titles and environment variables in Luau, at the earliest boundary.
-  - Sends message text only when an agent is waiting and its cwd is under a preview root the bridge provided.
-  - Does no crypto, database work or transcript reads, and nothing on the UI thread beyond list/encode.
+  - Sends question text for waiting agents, and a bounded turn excerpt when a turn finishes, unless the bridge's report policy denies that cwd.
+  - Reads `cx.git:repo` (cached) for a repo basename and branch, and `cx.agents:transcript` (last 40 messages, omp only) when a finish signal is queued. It does not send the git root or a full transcript.
+  - Does no crypto or database work, and nothing on the UI thread beyond list/encode plus those two reads.
 - **Ingestion** (`bridge/src/ingest/`):
   - Accepts only observation wire v2 and uses a strict, bounded zod schema.
   - Runs one `BEGIN IMMEDIATE` transaction for: request dedupe, lease, signal-id dedupe, reduction, event insert, outbox fanout, observer progress, and observation ledger.

@@ -95,6 +95,46 @@ function text.under_any(path: string?, roots: { string }): boolean
 	return false
 end
 
+-- Final path segment, or nil for empty, "." or "..".
+function text.basename(path: string): string?
+	local name = string.match(path, "([^/]+)$")
+	if name == nil or name == "" or name == "." or name == ".." then
+		return nil
+	end
+	if #name > 80 then
+		name = text.utf8_cut(name, 80)
+	end
+	return name
+end
+
+-- One control-stripped line, trimmed, or nil when nothing remains.
+function text.one_line(s: string, max: number): string?
+	local cleaned = text.trim(string.gsub(text.preview(s, max), "%s+", " "))
+	if cleaned == "" then
+		return nil
+	end
+	return cleaned
+end
+
+-- Whether this cwd may contribute question text, turn excerpts and git identity.
+-- "all" allows every cwd except deny roots (an explicit preview root still wins).
+-- "opt_in" allows preview roots only. "off" allows none. Missing policy is opt_in.
+function text.detail_allowed(cwd: string?, reports: string, preview_roots: { string }, deny_roots: { string }): boolean
+	if cwd == nil or reports == "off" then
+		return false
+	end
+	if reports ~= "all" then
+		return text.under_any(cwd, preview_roots)
+	end
+	if text.under_any(cwd, preview_roots) then
+		return true
+	end
+	if text.under_any(cwd, deny_roots) then
+		return false
+	end
+	return true
+end
+
 -- The normalized bridge URL when it is plain HTTP on a loopback literal (127.0.0.1 or [::1]), else nil.
 function text.loopback_url(url: string): string?
 	local u = string.gsub(url, "/+$", "")

@@ -71,15 +71,19 @@
   // Which projects are exported and how. Labels are what the dot sees; roots never leave the Mac.
   "projects": {
     "unlisted": "anonymous",       // or "exclude": sessions outside listed roots are dropped entirely
+    // "all" (default): directory name, git branch, question text and turn excerpts for every
+    // project that does not set preview:false. "opt_in" is the old per-root switch. "off" is metadata only.
+    "reports": "all",
     "list": [
-      // EXAMPLE entries:
-      { "root": "~/Workspace/example-app", "label": "Example app", "enabled": true, "preview": false },
-      { "root": "~/Workspace/side-project", "label": "Side project", "enabled": true, "preview": true }
+      // EXAMPLE entries. Omitting preview includes the root when reports is "all".
+      { "root": "~/Workspace/example-app", "label": "Example app", "enabled": true },
+      { "root": "~/Workspace/side-project", "label": "Side project", "enabled": true }
+      // { "root": "~/private", "label": "Private", "preview": false }
     ],
     "exclude_programs": []         // e.g. ["other"]
   },
 
-  // metadata-only is the default; `preview: true` per project opts into ≤500 redacted characters.
+  // Excerpts are capped here. Full transcript export is not implemented; only "off" validates.
   "privacy": {
     "preview_max_chars": 500,
     "transcripts": "off"           // full transcript export is not implemented; only "off" validates

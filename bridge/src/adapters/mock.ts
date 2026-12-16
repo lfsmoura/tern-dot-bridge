@@ -15,6 +15,8 @@ export type MockAgent = {
   last_message?: string | null;
   last_message_hash?: string | null;
   exit_status?: number | null;
+  repo_name?: string | null;
+  git_branch?: string | null;
 };
 
 export type MockSignal = Omit<ObservationBody["signals"][number], "id"> & { id?: number };
@@ -81,6 +83,8 @@ export class MockObserver {
           last_message_hash: waiting ? (a.last_message_hash ?? (msg ? fnv1a(msg) : null)) : null,
           last_message: waiting ? msg : null,
           exit_status: a.exit_status ?? null,
+          repo_name: a.repo_name ?? null,
+          git_branch: a.git_branch ?? null,
         };
       }),
       signals: signals.map((signal) => {

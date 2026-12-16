@@ -18,8 +18,11 @@ const Project = z
     root: z.string().min(1),
     label: z.string().min(1).max(80),
     enabled: z.boolean().default(true),
-    /** Opt-in: bounded, redacted question preview for this project's sessions. */
-    preview: z.boolean().default(false),
+    /**
+     * Opt out of session detail for this root (`false`), or force it on (`true`).
+     * Omitted follows `projects.reports`: included when that is "all".
+     */
+    preview: z.boolean().optional(),
   })
   .strict();
 
@@ -110,6 +113,13 @@ export const ConfigSchema = z
       .object({
         /** Sessions outside listed roots: exported as metadata with an anonymous label, or excluded. */
         unlisted: z.enum(["anonymous", "exclude"]).default("anonymous"),
+        /**
+         * Session detail (directory name, git branch, question text, turn excerpt).
+         * "all" (default) includes every project that does not set preview:false.
+         * "opt_in" restores the old per-project preview:true switch.
+         * "off" exports metadata only.
+         */
+        reports: z.enum(["all", "opt_in", "off"]).default("all"),
         list: z.array(Project).max(200).default([]),
         exclude_programs: z.array(z.string()).default([]),
       })

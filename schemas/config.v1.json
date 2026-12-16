@@ -345,6 +345,15 @@
             "exclude"
           ]
         },
+        "reports": {
+          "default": "all",
+          "type": "string",
+          "enum": [
+            "all",
+            "opt_in",
+            "off"
+          ]
+        },
         "list": {
           "default": [],
           "maxItems": 200,
@@ -366,7 +375,6 @@
                 "type": "boolean"
               },
               "preview": {
-                "default": false,
                 "type": "boolean"
               }
             },

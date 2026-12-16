@@ -1,7 +1,7 @@
 import type { Config } from "../config.ts";
 import { opaqueId } from "../domain/ids.ts";
 import { EVENT_PRIORITY, type DomainEvent, type Priority, type SessionRecord } from "../domain/types.ts";
-import { eventSummary, renderSessionEvent, sessionLabel } from "../privacy/export.ts";
+import { eventSummary, projectView, renderSessionEvent, sessionLabel } from "../privacy/export.ts";
 import type { ProjectResolver } from "../privacy/projects.ts";
 import type { Store, SubscriptionRow } from "../store/db.ts";
 import { DIRECT, DigestData, HealthData, SessionEventData, SubscriptionArgs } from "./catalog.ts";
@@ -43,7 +43,11 @@ export class Outbox {
   renderData(e: DomainEvent, s: SessionRecord): SessionEventData | null {
     const data = SessionEventData.parse(renderSessionEvent(e, s, this.#projects));
     if (Buffer.byteLength(JSON.stringify(data)) <= this.#cfg.events.payload_max_bytes) return data;
-    if (data.input_request) data.input_request.preview = null;
+    data.turn = null;
+    if (data.input_request) {
+      data.input_request.preview = null;
+      data.input_request.question = null;
+    }
     data.privacy.mode = "metadata_only";
     return Buffer.byteLength(JSON.stringify(data)) <= this.#cfg.events.payload_max_bytes ? data : null;
   }
@@ -102,7 +106,7 @@ export class Outbox {
         const project = this.#projects.byId(s.project_id);
         items.push({
           event_name: e.event_name,
-          session: { id: s.session_id, label: sessionLabel(s, project), project: { id: project.project_id, label: project.label }, agent: s.program },
+          session: { id: s.session_id, label: sessionLabel(s, project), project: projectView(s, project), agent: s.program },
           activity: e.activity,
           observed_at: e.observed_at,
           delayed: e.after_gap,

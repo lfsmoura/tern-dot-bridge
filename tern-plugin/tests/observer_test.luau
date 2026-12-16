@@ -6,6 +6,7 @@
 local fnv = require("../lib/fnv")
 local text = require("../lib/text")
 local payload = require("../lib/payload")
+local turn = require("../lib/turn")
 local observer = require("../lib/observer")
 
 local TOKEN = "test-token-0123456789abcdef"
@@ -380,7 +381,7 @@ test("starts at load with a snapshot; instance id, headers and body shape", func
 	eq(b.kind, "snapshot")
 	eq(b.seq, 1)
 	truthy(string.match(b.observer.instance, "^obs_[0-9a-f]+$") and #b.observer.instance == 20, "instance id")
-	eq(b.observer.plugin_version, "0.1.0")
+	eq(b.observer.plugin_version, "0.2.0")
 	eq(b.observer.os, "macos")
 	truthy(string.match(b.scope.key, "^scope_[0-9a-f]+$"), "scope key")
 	eq(b.gap, NULL, "no gap")
@@ -613,7 +614,7 @@ test("raw command, titles and env never leave; label, hash and nulls do", functi
 	table.sort(keys)
 	eq(
 		table.concat(keys, ","),
-		"command_hash,cwd,delivery_error,exit_status,last_message,last_message_hash,model,pane,program,state"
+		"command_hash,cwd,delivery_error,exit_status,git_branch,last_message,last_message_hash,model,pane,program,repo_name,state"
 	)
 end)
 
@@ -706,6 +707,111 @@ test("status toast has no secrets; probe writes counts only", function()
 	for _, needle in { "/secret/dir", "msg text", "K9", TOKEN } do
 		truthy(not contains_text(probe, needle), "probe leaked " .. needle)
 	end
+end)
+
+test("detail_allowed: all except deny roots, opt_in is roots only", function()
+	eq(text.detail_allowed("/work/any", "all", {}, {}), true)
+	eq(text.detail_allowed("/work/secret/proj", "all", {}, { "/work/secret" }), false)
+	eq(text.detail_allowed("/work/secret/keep", "all", { "/work/secret/keep" }, { "/work/secret" }), true, "explicit preview root wins")
+	eq(text.detail_allowed("/work/ok/proj", "opt_in", { "/work/ok" }, {}), true)
+	eq(text.detail_allowed("/elsewhere", "opt_in", { "/work/ok" }, {}), false)
+	eq(text.detail_allowed("/work/any", "off", {}, {}), false)
+	eq(text.detail_allowed(nil, "all", {}, {}), false)
+end)
+
+test("turn excerpt keeps a prompt, assistant text, files and a short command", function()
+	local ex = turn.excerpt({
+		{ role = "user", text = "Add a health field", tools = {} },
+		{
+			role = "assistant",
+			text = "Updated the bridge health report.",
+			tools = {
+				{ name = "bash", text = "npm test\nmore" },
+				{ name = "edit", target = "/Users/someone/src/repo/bridge/src/health.ts" },
+				{ name = "read", target = "README.md" },
+			},
+		},
+	}, nil, "/Users/someone/src/repo")
+	eq(ex.source, "transcript")
+	eq(ex.prompt, "Add a health field")
+	eq(ex.assistant, "Updated the bridge health report.")
+	eq(ex.commands[1], "npm test")
+	eq(ex.files[1], "bridge/src/health.ts")
+	eq(#ex.files, 1, "read tools are not files touched")
+	truthy(not contains_text(ex, "/Users/someone"), "home directory stripped")
+end)
+
+test("turn excerpt falls back to last_message when the transcript is empty", function()
+	local ex = turn.excerpt({}, "Finished the migration.", nil)
+	eq(ex.source, "last_message")
+	eq(ex.assistant, "Finished the migration.")
+	eq(ex.prompt, nil)
+end)
+
+test("reports all sends the waiting question outside preview roots, except deny roots", function()
+	local H = harness()
+	H.fire()
+	H.ok(H.last(), { policy = { preview_roots = {}, deny_roots = { "/work/no" }, exclude_programs = {}, reports = "all" } })
+	H.agents = {
+		{ pane = 1, state = "waiting_input", command = "omp", cwd = "/repos/demo", last_message = "Ship it?" },
+		{ pane = 2, state = "waiting_input", command = "omp", cwd = "/work/no/app", last_message = "secret question" },
+	}
+	H.fire()
+	local a = H.last().body.agents
+	eq(a[1].last_message, "Ship it?")
+	eq(a[2].last_message, NULL)
+	truthy(not contains_text(H.last().body, "secret question"), "denied root text stays in Tern")
+end)
+
+test("git repo basename and branch are attached; the git root is not a separate field", function()
+	local H = harness()
+	H.fire()
+	H.ok(H.last(), { policy = { preview_roots = {}, deny_roots = {}, exclude_programs = {}, reports = "all" } })
+	local calls = 0
+	H.cx.git = {
+		repo = function(_self: any, path: string)
+			calls += 1
+			eq(path, "/repos/demo/pkg")
+			return {
+				next = function(_aw: any, fn: any)
+					fn({ root = "/repos/demo", branch = "feature/reports" }, nil, H.cx)
+				end,
+			}
+		end,
+	}
+	H.agents = { { pane = 1, state = "working", command = NULL, cwd = "/repos/demo/pkg" } }
+	H.fire()
+	local a = H.last().body.agents[1]
+	eq(calls, 1)
+	eq(a.repo_name, "demo")
+	eq(a.git_branch, "feature/reports")
+	eq(a.cwd, "/repos/demo/pkg", "cwd is still local to the bridge")
+	eq(a.root, nil, "git root is not its own field")
+	eq(H.last().body.capabilities.git_repo, true)
+end)
+
+test("a finished omp turn carries a redacted excerpt once policy allows it", function()
+	local H = harness()
+	H.fire()
+	H.ok(H.last(), { policy = { preview_roots = {}, deny_roots = {}, exclude_programs = {}, reports = "all" } })
+	H.cx.agents.transcript = function(_self: any, pane: number, opts: any)
+		eq(pane, 4)
+		eq(opts.last, 40)
+		return {
+			{ role = "user", text = "Rename the label", tools = {} },
+			{ role = "assistant", text = "Renamed it.", tools = { { name = "edit", target = "src/label.ts" } } },
+		}
+	end
+	H.agents = { { pane = 4, state = "idle", command = NULL, cwd = "/repos/demo", last_message = "Renamed it." } }
+	H.signal(4, "done")
+	H.fire()
+	local sig = H.last().body.signals[1]
+	eq(sig.result, "done")
+	eq(sig.turn.source, "transcript")
+	eq(sig.turn.prompt, "Rename the label")
+	eq(sig.turn.assistant, "Renamed it.")
+	eq(sig.turn.files[1], "src/label.ts")
+	eq(H.last().body.capabilities.transcript, true)
 end)
 
 test("a raising tick keeps the loop alive", function()

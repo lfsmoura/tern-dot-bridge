@@ -45,11 +45,28 @@
           "items": {
             "type": "string"
           }
+        },
+        "reports": {
+          "type": "string",
+          "enum": [
+            "all",
+            "opt_in",
+            "off"
+          ]
+        },
+        "deny_roots": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "preview_roots",
-        "exclude_programs"
+        "exclude_programs",
+        "reports",
+        "deny_roots"
       ],
       "additionalProperties": false
     }

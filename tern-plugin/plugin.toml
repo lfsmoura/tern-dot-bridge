@@ -1,7 +1,7 @@
 schema = 1
 id = "tern-dot-observer"
 name = "Tern Dot Observer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only agent state observer that reports to the local tern-dot bridge (127.0.0.1 only)."
 icon = "bulb"
 window = "window.luau"

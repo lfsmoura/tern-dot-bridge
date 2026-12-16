@@ -58,7 +58,12 @@ export class IngestService {
       lease_ms: this.#cfg.observer.lease_ttl_ms,
       poll_ms: this.#cfg.observer.poll_interval_ms,
       heartbeat_ms: this.#cfg.observer.standby_heartbeat_ms,
-      policy: { preview_roots: this.#projects.previewRoots(), exclude_programs: this.#cfg.projects.exclude_programs },
+      policy: {
+        preview_roots: this.#projects.previewRoots(),
+        exclude_programs: this.#cfg.projects.exclude_programs,
+        reports: this.#cfg.projects.reports,
+        deny_roots: this.#projects.denyRoots(),
+      },
     };
   }
 
@@ -171,8 +176,9 @@ export class IngestService {
         maxLifetime: (pane) => this.#store.maxLifetime(scope.scope_id, pane),
         project: (cwd) => {
           const p = this.#projects.resolve(cwd);
-          return { project_id: p.project_id, preview: p.preview };
+          return { project_id: p.project_id, preview: p.preview, directory_name: p.preview ? p.directory_name : null };
         },
+        allowsText: (projectId) => this.#projects.byId(projectId).preview,
         preview: (text) => redact(text, { maxChars: this.#cfg.privacy.preview_max_chars, usernames: this.#usernames }).text,
       },
       {

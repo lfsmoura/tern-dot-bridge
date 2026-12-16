@@ -22,6 +22,20 @@ export const ObservedAgent = z
     /** Present only for waiting agents under a preview-enabled root. Untrusted text. */
     last_message: z.string().max(4096).nullable(),
     exit_status: z.number().int().min(-1).max(65535).nullable(),
+    /** Basename of the git root. Null when unknown. */
+    repo_name: z.string().max(80).nullable(),
+    /** Git branch name. Null when unknown. */
+    git_branch: z.string().max(80).nullable(),
+  })
+  .strict();
+
+const TurnWire = z
+  .object({
+    prompt: z.string().max(4096).nullable(),
+    assistant: z.string().max(4096).nullable(),
+    files: z.array(z.string().max(256)).max(12),
+    commands: z.array(z.string().max(256)).max(12),
+    source: z.enum(["transcript", "last_message", "none"]),
   })
   .strict();
 
@@ -31,6 +45,8 @@ export const ObservedSignal = z
     pane: Pane,
     result: z.enum(["done", "failed", "exited", "closed"]),
     mono_ms: z.number().nonnegative().nullable(),
+    /** Bounded excerpt captured when the turn finished. Omitted by older observers. */
+    turn: TurnWire.nullable().optional(),
   })
   .strict();
 
@@ -56,6 +72,8 @@ export const ObservationBody = z
         agent_finished: z.boolean(),
         transcript: z.boolean(),
         exit_status: z.boolean(),
+        /** True once the observer has seen cx.git:repo. Omitted by older observers. */
+        git_repo: z.boolean().optional(),
       })
       .strict(),
     agents: z.array(ObservedAgent).max(256),
@@ -82,7 +100,14 @@ export const ObservationResponse = z
     lease_ms: z.number().int(),
     poll_ms: z.number().int(),
     heartbeat_ms: z.number().int(),
-    policy: z.object({ preview_roots: z.array(z.string()), exclude_programs: z.array(z.string()) }).strict(),
+    policy: z
+      .object({
+        preview_roots: z.array(z.string()),
+        exclude_programs: z.array(z.string()),
+        reports: z.enum(["all", "opt_in", "off"]),
+        deny_roots: z.array(z.string()).max(200),
+      })
+      .strict(),
   })
   .strict();
 

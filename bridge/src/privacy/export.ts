@@ -1,4 +1,4 @@
-import type { DomainEvent, Freshness, InputRequest, SessionRecord } from "../domain/types.ts";
+import type { DomainEvent, Freshness, InputRequest, SessionRecord, TurnReport } from "../domain/types.ts";
 import type { SessionEventData } from "../events/catalog.ts";
 import type { ScopeRow } from "../store/db.ts";
 import type { ProjectInfo, ProjectResolver } from "./projects.ts";
@@ -10,8 +10,30 @@ import { truncate } from "./redact.ts";
 
 export type ExportPolicy = { stale_after_ms: number; preview_max_chars: number };
 
-export function sessionLabel(s: Pick<SessionRecord, "session_id" | "program">, project: ProjectInfo): string {
-  return `${project.label} · ${s.program} session ${s.session_id.slice(-4)}`;
+export type ProjectView = {
+  id: string;
+  label: string;
+  directory_name: string | null;
+  repo_name: string | null;
+  branch: string | null;
+};
+
+type IdentitySource = Pick<SessionRecord, "directory_name" | "repo_name" | "git_branch">;
+
+/** What a remote client may see about a project. Absolute paths never appear. */
+export function projectView(s: IdentitySource, project: ProjectInfo): ProjectView {
+  if (!project.preview) return { id: project.project_id, label: project.label, directory_name: null, repo_name: null, branch: null };
+  const directory_name = s.directory_name ?? project.directory_name ?? null;
+  const label = !project.listed && directory_name ? directory_name : project.label;
+  return { id: project.project_id, label, directory_name, repo_name: s.repo_name ?? null, branch: s.git_branch ?? null };
+}
+
+export function sessionLabel(s: Pick<SessionRecord, "session_id" | "program"> & IdentitySource, project: ProjectInfo): string {
+  return `${projectView(s, project).label} · ${s.program} session ${s.session_id.slice(-4)}`;
+}
+
+export function turnView(turn: TurnReport | null | undefined, project: ProjectInfo): TurnReport | null {
+  return project.preview && turn ? turn : null;
 }
 
 /** Freshness as of `now`: a current record from a silent scope is stale. */
@@ -24,7 +46,7 @@ export function effectiveFreshness(s: SessionRecord, scope: ScopeRow | undefined
 
 export function locator(s: SessionRecord, project: ProjectInfo): string {
   return truncate(
-    `In Tern, open the ${s.program} agent in project “${project.label}” (session ${s.session_id.slice(-4)}). No deep link is available in this Tern version.`,
+    `In Tern, open the ${s.program} agent in project “${projectView(s, project).label}” (session ${s.session_id.slice(-4)}). No deep link is available in this Tern version.`,
     240,
   ).text;
 }
@@ -65,17 +87,22 @@ export function inputView(req: InputRequest, project: ProjectInfo) {
     kind_confidence: req.kind_evidence.confidence,
     state: req.state,
     preview: allowed,
+    /** Same text as preview: the question or permission the agent is asking. Untrusted. */
+    question: allowed,
   };
 }
 
 export function renderSessionEvent(e: DomainEvent, s: SessionRecord, projects: ProjectResolver): SessionEventData {
   const project = projects.byId(s.project_id);
   const req = e.input_request_id && s.input_request?.id === e.input_request_id ? s.input_request : null;
+  const view = projectView(s, project);
+  const turn = turnView(e.turn, project);
+  const text = Boolean((req && inputView(req, project).preview) || (turn && (turn.prompt || turn.assistant || turn.files.length || turn.commands.length)));
   return {
     schema_version: 1,
     event_name: e.event_name as SessionEventData["event_name"],
     installation_id: e.installation_id,
-    session: { id: s.session_id, label: sessionLabel(s, project), project: { id: project.project_id, label: project.label }, agent: s.program },
+    session: { id: s.session_id, label: sessionLabel(s, project), project: view, agent: s.program },
     work_generation: e.work_generation,
     sequence: e.sequence,
     observed_at: e.observed_at,
@@ -87,7 +114,8 @@ export function renderSessionEvent(e: DomainEvent, s: SessionRecord, projects: P
     freshness: e.freshness,
     evidence: { kind: e.evidence.kind, confidence: e.evidence.confidence },
     input_request: req ? inputView(req, project) : null,
+    turn,
     navigation: { deep_link: null, locator: locator(s, project) },
-    privacy: { mode: project.preview && req?.preview ? "preview" : "metadata_only", redacted: true },
+    privacy: { mode: text ? "preview" : "metadata_only", redacted: true },
   };
 }

@@ -4,23 +4,21 @@
 
 **Local-first is not offline.** For a dot to know anything, selected metadata must reach ChatGPT, through tool results and signed webhook events.
 
-What leaves by default (metadata-only):
+What leaves by default (`projects.reports: "all"`, every project that does not set `preview: false`):
 - opaque ids (`inst_`, `ses_`, `prj_`, `req_`, `evt_`);
-- your project labels (or "Unlisted project");
+- a directory basename, git repo basename and branch (not the absolute path);
 - the agent program label and the model name;
 - activity, outcome, freshness, evidence kinds, observation times;
-- a bridge-generated summary sentence.
+- a bridge-generated summary sentence;
+- the waiting agent's question, and a finished turn's prompt, final message, file names and short commands (each capped at 500 characters after redaction).
 
 What never leaves:
-- absolute paths, cwd and usernames;
-- commands and pane ids;
-- titles and environment variables;
-- repository remotes, file contents and tool output;
-- transcripts.
+- absolute paths, the cwd itself and usernames (home directories in excerpts collapse to a basename);
+- pane ids, titles and environment variables;
+- repository remotes, file contents and full tool output;
+- full transcripts (`privacy.transcripts` only validates `"off"`).
 
-Per-project opt-in (`preview: true`): at most 500 characters of the waiting agent's last message, after redaction. The text is sent to the bridge only for those roots, and the observer in Luau decides that.
-
-Full transcripts: not implemented. Config validation accepts only `transcripts: "off"`.
+`"reports": "off"` is metadata only: unlisted sessions stay "Unlisted project" and no question or turn text is stored. `"reports": "opt_in"` is the previous per-root `preview: true` switch. The observer drops text for denied roots before it posts; the bridge drops it again if policy changed.
 
 Run `npm run bridge -- preview-export` to see exactly what tools would return right now.
 
@@ -53,7 +51,7 @@ Run `npm run bridge -- preview-export` to see exactly what tools would return ri
 
 ## Limits we do not claim to solve
 
-- Redaction is pattern-based defense in depth. Arbitrary text may still contain sensitive content, so previews are off by default.
+- Redaction is pattern-based defense in depth. Arbitrary text may still contain sensitive content. Reports are on by default because this bridge is a single-user install; set `projects.reports` to `"off"` when they should not be.
 - A compromised user account on the Mac can read the DB and secrets. The bridge runs with your privileges.
 - What ChatGPT does with delivered data follows OpenAI's policies and your workspace controls.
 - No telemetry is sent (`telemetry` must be `false`).

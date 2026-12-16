@@ -1,15 +1,17 @@
 --!strict
 -- The observer loop: polls cx.agents:list() and posts ObservationBody to the local bridge.
--- Read-only by construction: it lists agents, panes and hosts and nothing else; it never runs, types into,
--- interrupts or reads transcripts of any session. `install` takes the `tern` table so tests can pass a stub.
+-- Read-only: it lists agents, panes and hosts, reads a bounded omp transcript tail when a turn
+-- finishes, and reads git repo metadata. It never runs commands, types into panes, interrupts agents,
+-- or sends a full transcript. `install` takes the `tern` table so tests can pass a stub.
 
 local payload = require("./payload")
 local text = require("./text")
+local turnlib = require("./turn")
 local fnv = require("./fnv")
 
 local observer = {}
 
-observer.VERSION = "0.1.0"
+observer.VERSION = "0.2.0"
 observer.DEFAULT_URL = "http://127.0.0.1:47821"
 observer.PATH = "/v1/observations"
 observer.TIMEOUT_MS = 2000
@@ -18,10 +20,15 @@ observer.MAX_BACKOFF_MS = 30000
 observer.QUEUE_MAX = 64
 observer.DEFAULT_POLL_MS = 1000
 observer.DEFAULT_HEARTBEAT_MS = 5000
+observer.GIT_TTL_MS = 30000
+observer.GIT_LOOKUPS_PER_TICK = 4
+observer.TRANSCRIPT_LAST = 40
 
 type Tern = typeof(tern)
 
 export type Pending = { id: number, signals: number }
+
+export type GitCache = { repo_name: string?, branch: string?, root: string?, at: number }
 
 export type State = {
 	instance: string,
@@ -41,12 +48,17 @@ export type State = {
 	queue: { payload.Signal },
 	pending: Pending?,
 	preview_roots: { string },
+	deny_roots: { string },
+	reports: string,
+	policy_seen: boolean,
+	git: { [string]: GitCache },
+	git_pending: { [string]: boolean },
 	exclude: { [string]: boolean },
 	last_error: string?,
 	last_accepted: number?,
 	timing_last: number?,
 	timing_max: number,
-	caps: { agents_list: boolean, agent_finished: boolean, transcript: boolean, exit_status: boolean },
+	caps: { agents_list: boolean, agent_finished: boolean, transcript: boolean, exit_status: boolean, git_repo: boolean },
 }
 
 local RESULTS: { [string]: boolean } = { done = true, failed = true, exited = true, closed = true }
@@ -131,12 +143,17 @@ function observer.install(T: Tern)
 		queue = {},
 		pending = nil,
 		preview_roots = {},
+		deny_roots = {},
+		reports = "opt_in",
+		policy_seen = false,
+		git = {},
+		git_pending = {},
 		exclude = {},
 		last_error = nil,
 		last_accepted = nil,
 		timing_last = nil,
 		timing_max = 0,
-		caps = { agents_list = true, agent_finished = false, transcript = false, exit_status = false },
+		caps = { agents_list = true, agent_finished = false, transcript = false, exit_status = false, git_repo = false },
 	}
 	load_config(T, s)
 	if s.disabled ~= nil then
@@ -180,12 +197,108 @@ function observer.install(T: Tern)
 		return token, nil
 	end
 
+	local function read_roots(raw: any, into: { string })
+		if type(raw) ~= "table" then
+			return
+		end
+		for _, r in raw do
+			if type(r) == "string" and #into < 64 then
+				table.insert(into, r)
+			end
+		end
+	end
+
+	-- Fire at most a few cx.git:repo lookups per tick. Results land in s.git for a later poll;
+	-- a synchronous test stub fills the cache before the rows are built.
+	local function consider_git(cx: WindowCx, cwd: string, budget: { n: number })
+		if not text.detail_allowed(cwd, s.reports, s.preview_roots, s.deny_roots) then
+			return
+		end
+		local cached = s.git[cwd]
+		if cached ~= nil and T.now() - cached.at < observer.GIT_TTL_MS then
+			return
+		end
+		if s.git_pending[cwd] or budget.n >= observer.GIT_LOOKUPS_PER_TICK then
+			return
+		end
+		if type((cx :: any).git) ~= "table" or type(((cx :: any).git :: any).repo) ~= "function" then
+			return
+		end
+		s.caps.git_repo = true
+		budget.n += 1
+		s.git_pending[cwd] = true
+		local ok, awaitable = pcall(function()
+			return cx.git:repo(cwd)
+		end)
+		if not ok or type(awaitable) ~= "table" or type((awaitable :: any).next) ~= "function" then
+			s.git_pending[cwd] = nil
+			s.git[cwd] = { repo_name = nil, branch = nil, root = nil, at = T.now() }
+			return
+		end
+		awaitable:next(function(result: GitRepo?, _err: string?)
+			s.git_pending[cwd] = nil
+			local root = if result ~= nil then text.str(result.root) else nil
+			local branch = if result ~= nil then text.str(result.branch) else nil
+			local branch_name = if branch ~= nil then text.one_line(branch, 80) else nil
+			if branch_name ~= nil and string.find(branch_name, "..", 1, true) then
+				branch_name = nil
+			end
+			s.git[cwd] = {
+				repo_name = if root ~= nil then text.basename(root) else nil,
+				branch = branch_name,
+				root = root,
+				at = T.now(),
+			}
+		end)
+	end
+
+	local function fill_turns(cx: WindowCx, list: { any })
+		local by_pane: { [number]: any } = {}
+		for _, raw in list do
+			if type(raw) == "table" and type(raw.pane) == "number" then
+				by_pane[raw.pane] = raw
+			end
+		end
+		local has_transcript = type((cx.agents :: any).transcript) == "function"
+		if has_transcript then
+			s.caps.transcript = true
+		end
+		for _, sig in s.queue do
+			if sig.turn == nil and s.policy_seen then
+				local raw = by_pane[sig.pane]
+				local cwd = if type(raw) == "table" then text.str(raw.cwd) else nil
+				if not text.detail_allowed(cwd, s.reports, s.preview_roots, s.deny_roots) then
+					sig.turn = turnlib.empty()
+				else
+					local messages: any = nil
+					if has_transcript then
+						local ok, result = pcall(function()
+							return cx.agents:transcript(sig.pane, { last = observer.TRANSCRIPT_LAST })
+						end)
+						if ok and type(result) == "table" then
+							messages = result
+						end
+					end
+					local root: string? = nil
+					if cwd ~= nil and s.git[cwd] ~= nil then
+						root = s.git[cwd].root
+					end
+					local last = if type(raw) == "table" then text.str(raw.last_message) else nil
+					sig.turn = turnlib.excerpt(messages, last, root)
+				end
+			end
+		end
+	end
+
 	local function snapshot(cx: WindowCx): { payload.Row }?
 		local ok, list = pcall(function()
 			return cx.agents:list()
 		end)
 		if not ok or type(list) ~= "table" then
 			return nil
+		end
+		if type((cx.agents :: any).transcript) == "function" then
+			s.caps.transcript = true
 		end
 		local exited: { [number]: number }? = nil
 		for _, a in list :: { any } do
@@ -206,7 +319,28 @@ function observer.install(T: Tern)
 				break
 			end
 		end
-		return payload.agents(list, { exited = exited, preview_roots = s.preview_roots, exclude = s.exclude }, env)
+		local budget = { n = 0 }
+		for _, a in list :: { any } do
+			if type(a) == "table" then
+				local cwd = text.str(a.cwd)
+				if cwd ~= nil then
+					consider_git(cx, cwd, budget)
+				end
+			end
+		end
+		local git: { [string]: { repo_name: string?, branch: string? } } = {}
+		for cwd, info in s.git do
+			git[cwd] = { repo_name = info.repo_name, branch = info.branch }
+		end
+		fill_turns(cx, list :: { any })
+		return payload.agents(list, {
+			exited = exited,
+			preview_roots = s.preview_roots,
+			deny_roots = s.deny_roots,
+			reports = s.reports,
+			exclude = s.exclude,
+			git = git,
+		}, env)
 	end
 
 	local function scope_key(cx: WindowCx): string
@@ -224,14 +358,16 @@ function observer.install(T: Tern)
 		local policy = resp.policy
 		if type(policy) == "table" then
 			local roots: { string } = {}
-			if type(policy.preview_roots) == "table" then
-				for _, r in policy.preview_roots do
-					if type(r) == "string" and #roots < 64 then
-						table.insert(roots, r)
-					end
-				end
-			end
+			read_roots(policy.preview_roots, roots)
 			s.preview_roots = roots
+			local denied: { string } = {}
+			read_roots(policy.deny_roots, denied)
+			s.deny_roots = denied
+			local mode = text.str(policy.reports)
+			if mode == "all" or mode == "off" or mode == "opt_in" then
+				s.reports = mode
+			end
+			s.policy_seen = true
 			local exclude: { [string]: boolean } = {}
 			if type(policy.exclude_programs) == "table" then
 				for _, p in policy.exclude_programs do
@@ -422,7 +558,7 @@ function observer.install(T: Tern)
 			s.gap_since = s.gap_since or T.now()
 			return
 		end
-		local signal = { id = s.next_signal_id, pane = ev.pane, result = ev.result, mono_ms = T.now() }
+		local signal: payload.Signal = { id = s.next_signal_id, pane = ev.pane :: number, result = ev.result :: string, mono_ms = T.now(), turn = nil }
 		s.next_signal_id += 1
 		table.insert(s.queue, signal)
 	end
@@ -450,6 +586,8 @@ function observer.install(T: Tern)
 			non_null = { command = 0, model = 0, cwd = 0, last_message = 0, delivery_error = 0 },
 			states = env.array(),
 			agent_finished_registered = s.caps.agent_finished,
+			transcript_api = type((cx.agents :: any).transcript) == "function",
+			git_repo_api = type((cx :: any).git) == "table" and type(((cx :: any).git :: any).repo) == "function",
 			panes_lookup_ok = false,
 			panes_exited_numbers = 0,
 			hosts = env.null,

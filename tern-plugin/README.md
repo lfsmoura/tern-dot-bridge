@@ -18,7 +18,9 @@ Every poll (default 1000 ms; the bridge may change it) it reads `cx.agents:list(
 | `delivery_error` | `true` when Tern reports a non-empty delivery error |
 | `exit_status` | for exited agents, from `cx.session:panes()` when available |
 | `last_message_hash` | FNV-1a 32 of the first 4096 bytes of the last message, waiting agents only |
-| `last_message` | only for `waiting_input` agents whose cwd is under a bridge `policy.preview_roots` entry; at most 2048 bytes, control characters (except newline) replaced |
+| `last_message` | only for `waiting_input` agents the bridge's report policy allows; at most 2048 bytes, control characters (except newline) replaced |
+| `repo_name`, `git_branch` | basename of `cx.git:repo` root, and the branch. The root path is not sent. Cached about 30 s; the first poll after a new directory may be null |
+| finish `turn` | when `agent_finished` fires and policy allows that cwd: last user prompt, last assistant text, up to 8 file paths and 8 short commands from `cx.agents:transcript({last: 40})` (omp only). Otherwise Tern's `last_message` as the assistant text. Absolute paths are reduced to a repo-relative path or a basename |
 
 It also sends `agent_finished` signals (`id`, `pane`, `result`, monotonic time) from a bounded in-memory
 queue of 64. `id` is a positive, per-observer-instance monotonic number assigned at capture time, so a
@@ -30,8 +32,8 @@ double-count a capture gap. This is observation wire contract version 2.
 
 ## What it never sends or does
 
-- Raw command lines, pane titles, environment variables, transcripts (`transcript` is always `false`).
-- Message text outside preview roots or for agents that are not waiting for input.
+- Raw command lines, pane titles, environment variables, or a full transcript. `capabilities.transcript` means a bounded tail was available, not that the chat was exported.
+- Message text, turn excerpts and git identity for cwds the bridge marked `reports: "off"` or listed in `deny_roots`. Until the first policy response, behavior matches the old preview-root opt-in.
 - The bearer token in logs, toasts, or `probe.json`.
 - Anything to a non-loopback address: `bridge_url` must be `http://127.0.0.1[:port]` or `http://[::1][:port]`; anything else disables the plugin.
 - No agent control: it never runs commands, types into panes, starts, stops, interrupts or asks agents.
@@ -82,6 +84,9 @@ leader stops, the bridge's lease expires and a standby is promoted on its next h
 ## Limitations
 
 - The signal queue is in memory: signals not yet accepted are lost on plugin reload or window close. Within an observer instance, accepted signal ids and cumulative gap counters are deduplicated durably by the bridge.
+- `transcript()` is omp-only. Other programs get `last_message` (last assistant text) and no prompt, files or commands. The plugin does not read omp session files on disk.
+- A turn longer than the last 40 messages can omit the user prompt that started it.
+- `cx.git:repo` is a local read. A directory that is not a repo, or an agent on a remote host, keeps `repo_name` and `git_branch` null. The working-directory basename is still computed by the bridge from `cwd`.
 - State is polled: transitions shorter than one poll interval (e.g. working → idle → working) can be missed; `agent_finished` signals cover finished turns when Tern delivers them.
 - At most one request is in flight; each has a 2000 ms timeout, and failures back off exponentially (capped at 30 s). A timed-out request's retained signals keep their ids on retry.
 - `exit_status` comes from the window's own panes; exited agents in other sessions may report `null`.

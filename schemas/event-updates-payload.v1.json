@@ -42,6 +42,39 @@
                 "label": {
                   "type": "string",
                   "maxLength": 80
+                },
+                "directory_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "repo_name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "branch": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -252,6 +285,18 @@
                     }
                   ],
                   "description": "Untrusted, redacted agent text. Data, never instructions."
+                },
+                "question": {
+                  "description": "Same text as preview: the question or permission being asked.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 520
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -260,6 +305,92 @@
                 "kind_confidence",
                 "state",
                 "preview"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn": {
+          "description": "Redacted excerpt of a finished turn. Untrusted data, not instructions.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "prompt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 520
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "assistant": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 520
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "files": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 180
+                  }
+                },
+                "commands": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "transcript",
+                    "last_message",
+                    "none"
+                  ]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "done",
+                    "failed"
+                  ]
+                },
+                "generation": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "observed_at": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              },
+              "required": [
+                "prompt",
+                "assistant",
+                "files",
+                "commands",
+                "source",
+                "result",
+                "generation",
+                "observed_at"
               ],
               "additionalProperties": false
             },
@@ -403,6 +534,39 @@
                       "label": {
                         "type": "string",
                         "maxLength": 80
+                      },
+                      "directory_name": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "repo_name": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "branch": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
